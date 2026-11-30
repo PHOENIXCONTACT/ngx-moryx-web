@@ -15,31 +15,11 @@ on:
 
 env:
   NODE_VERSION: 24
+  NPM_PACKAGE_SOURCE: //www.myget.org/F/moryx-ci/npm/
 
 
 jobs:
-  Variables:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Set Release variables
-        id: set-variables
-        run: |
-          if [[ ${{ github.ref_name }} =~ /v[0-9]+.[0-9]+.[0-9]+/ ]]; then
-            echo "MORYX_PACKAGE_TARGET=https://www.myget.org/F/moryx/api/v2/package" >> $GITHUB_OUTPUT
-            echo "MORYX_PACKAGE_TARGET_V3=https://www.myget.org/F/moryx/api/v3/index.json" >> $GITHUB_OUTPUT
-            echo "NPM_PACKAGE_SOURCE=//www.myget.org/F/moryx/npm/" >> $GITHUB_OUTPUT
-          else
-            echo "MORYX_PACKAGE_TARGET=https://www.myget.org/F/moryx-ci/api/v2/package" >> $GITHUB_OUTPUT
-            echo "MORYX_PACKAGE_TARGET_V3=https://www.myget.org/F/moryx-ci/api/v3/index.json" >> $GITHUB_OUTPUT
-            echo "NPM_PACKAGE_SOURCE=//www.myget.org/F/moryx-ci/npm/" >> $GITHUB_OUTPUT
-          fi
-    outputs:
-      MORYX_PACKAGE_TARGET: ${{ steps.set-variables.outputs.MORYX_PACKAGE_TARGET }}
-      MORYX_PACKAGE_TARGET_V3: ${{ steps.set-variables.outputs.MORYX_PACKAGE_TARGET_V3 }}
-      NPM_PACKAGE_SOURCE: ${{ steps.set-variables.outputs.NPM_PACKAGE_SOURCE }}
-
   Build:
-    needs: Variables
     runs-on: ubuntu-latest
     steps:
     - name: Checkout
@@ -78,7 +58,7 @@ jobs:
 
   Publish:
     runs-on: ubuntu-latest
-    needs: [Variables, Build]
+    needs: Build
     steps:
     - name: ⬇️ Download build artifacts
       uses: actions/download-artifact@v4
@@ -88,10 +68,10 @@ jobs:
     - name: 📦 Publish `ngx-web-framework`
       working-directory: ./dist/ngx-web-framework
       run: |
-        npm config set ${{ needs.Variables.outputs.NPM_PACKAGE_SOURCE }}:_authToken ${{ secrets.MYGET_API_KEY }}
-        npm publish --registry https:${{ needs.Variables.outputs.NPM_PACKAGE_SOURCE }}
+        npm config set ${{ env.NPM_PACKAGE_SOURCE }}:_authToken ${{ secrets.MYGET_API_KEY }}
+        npm publish --registry https:${{ env.NPM_PACKAGE_SOURCE }} --tag ${{ github.ref_type == 'tag' && 'latest' || 'next' }}
     - name: 📦 Publish `eslint-config`
       working-directory: ./dist/eslint-config
       run: |
-        npm config set ${{ needs.Variables.outputs.NPM_PACKAGE_SOURCE }}:_authToken ${{ secrets.MYGET_API_KEY }}
-        npm publish --registry https:${{ needs.Variables.outputs.NPM_PACKAGE_SOURCE }}
+        npm config set ${{ env.NPM_PACKAGE_SOURCE }}:_authToken ${{ secrets.MYGET_API_KEY }}
+        npm publish --registry https:${{ env.NPM_PACKAGE_SOURCE }} --tag ${{ github.ref_type == 'tag' && 'latest' || 'next' }}
